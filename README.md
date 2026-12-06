@@ -2,6 +2,8 @@
 
 نظام إدارة إيجارات كامل (وحدات، مستأجرين، عقود، تحصيل، مصاريف، تقارير، صلاحيات، سجل تدقيق) مبني لشركات إدارة الأملاك اللي عندها أكتر من فرع. عربي بالكامل، RTL، ويعمل على استضافة مجانية بالكامل.
 
+**الديمو المباشر:** https://rental-ops-demo.onrender.com — حساب `owner@demo.local` / `Demo#2026`
+
 **Stack:** Hono + TypeScript على Node 22 · React 19 + Vite · SQLite مدمج (`node:sqlite`) · صفر اعتماديات UI.
 
 بيشتغل على أي استضافة Node (Render مجانًا) وكمان على Cloudflare Workers + D1 بنفس الكود بالظبط.
@@ -67,7 +69,9 @@ npm run dev     # يبني الواجهة ويشغّل السيرفر على 878
 
 ## النشر (Render، خطة مجانية)
 
-الريبو فيه `render.yaml` جاهز، فأسهل طريق: Render → New → Blueprint → اختار الريبو → Apply.
+الريبو فيه `render.yaml` جاهز، فأسهل طريق: Render → Blueprints → New Blueprint Instance → الصق رابط الريبو → Deploy Blueprint.
+
+النسخة المنشورة حاليًا اتصلت كـ**Public Git Repository**، فمفيش auto-deploy: أي تحديث جديد بيتنشر بـManual Deploy من صفحة الخدمة (أو اربط الريبو من GitHub App عشان يبقى تلقائي).
 
 أو يدويًا كـWeb Service:
 
