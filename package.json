@@ -1,0 +1,29 @@
+{
+  "name": "rental-ops",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --format=esm --platform=node --outfile=.tmp/server.mjs && esbuild src/server/db.ts --bundle --format=esm --platform=node --outfile=.tmp/db.mjs",
+    "dev": "npm run build && wrangler dev",
+    "test": "npm run build:server && node --test tests/*.test.mjs",
+    "smoke": "npm run build:server && node smoke.mjs",
+    "db:local": "wrangler d1 execute rental_ops --local --file=./migrations/0001_init.sql",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}
