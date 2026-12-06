@@ -4,15 +4,17 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && npm run build:server",
     "build:server": "esbuild src/server/index.ts --bundle --format=esm --platform=node --outfile=.tmp/server.mjs && esbuild src/server/db.ts --bundle --format=esm --platform=node --outfile=.tmp/db.mjs",
-    "dev": "npm run build && wrangler dev",
+    "dev": "npm run build && node server.mjs",
     "test": "npm run build:server && node --test tests/*.test.mjs",
     "smoke": "npm run build:server && node smoke.mjs",
     "db:local": "wrangler d1 execute rental_ops --local --file=./migrations/0001_init.sql",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "start": "node server.mjs"
   },
   "dependencies": {
+    "@hono/node-server": "^1.19.19",
     "@vitejs/plugin-react": "^6.3.1",
     "hono": "^4.13.23",
     "react": "^19.3.1",
@@ -25,5 +27,8 @@
   },
   "devDependencies": {
     "esbuild": "^0.27.0"
+  },
+  "engines": {
+    "node": ">=22.5.0"
   }
 }

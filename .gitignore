@@ -3,4 +3,5 @@ dist/
 .tmp/
 .wrangler/
 .dev.vars
+data/
 *.local

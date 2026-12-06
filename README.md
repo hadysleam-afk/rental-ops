@@ -2,7 +2,9 @@
 
 نظام إدارة إيجارات كامل (وحدات، مستأجرين، عقود، تحصيل، مصاريف، تقارير، صلاحيات، سجل تدقيق) مبني لشركات إدارة الأملاك اللي عندها أكتر من فرع. عربي بالكامل، RTL، ويعمل على استضافة مجانية بالكامل.
 
-**Stack:** Hono + TypeScript على Cloudflare Workers · React 19 + Vite · SQLite (Cloudflare D1 في الإنتاج، `node:sqlite` محليًا) · صفر اعتماديات UI.
+**Stack:** Hono + TypeScript على Node 22 · React 19 + Vite · SQLite مدمج (`node:sqlite`) · صفر اعتماديات UI.
+
+بيشتغل على أي استضافة Node (Render مجانًا) وكمان على Cloudflare Workers + D1 بنفس الكود بالظبط.
 
 > الشرح الهندسي الكامل (ليه كل اختيار، الأركيتكشر، الأمان، ٢٧ سطر كود مشروح سطر بسطر) في [`docs/شرح-سينيور.md`](docs/شرح-سينيور.md).
 
@@ -58,12 +60,29 @@
 npm install
 npm test        # 10 اختبارات: عزل الشركات، القفل، الأدوار، CSRF، دورة حياة العقد…
 npm run smoke   # طلب حقيقي لكل endpoint على داتابيز SQLite في الذاكرة
-npm run dev     # يبني الواجهة ويشغّل wrangler dev على 8787
+npm run dev     # يبني الواجهة ويشغّل السيرفر على 8787
 ```
 
 مفيش سيرفر داتابيز ومفيش Docker: SQLite نفسه جوه Node 22 (`node:sqlite`)، و`scripts/local-db.mjs` بيقدّم نفس واجهة D1 اللي الكود بينده عليها، فالفرق بين المحلي والإنتاج = صفر في الكود.
 
-## النشر (Cloudflare، خطة مجانية)
+## النشر (Render، خطة مجانية)
+
+الريبو فيه `render.yaml` جاهز، فأسهل طريق: Render → New → Blueprint → اختار الريبو → Apply.
+
+أو يدويًا كـWeb Service:
+
+| الإعداد | القيمة |
+|---|---|
+| Runtime | Node |
+| Build Command | `npm install && npm run build` |
+| Start Command | `npm start` |
+| Instance Type | Free |
+
+مفيش أي متغير بيئة مطلوب ومفيش سر. `PORT` بيتقرا من البيئة، والداتابيز ملف SQLite (`data/rental-ops.db`) بيتعمل ويتملى ببيانات تجريبية أول ما السيرفر يقوم.
+
+**ملاحظة مهمة عن الخطة المجانية:** قرص Render المجاني مؤقت، فأي restart أو deploy جديد بيرجّع الداتابيز لحالتها الأولى (البيانات التجريبية). ده مقبول تمامًا لديمو، ومش مقبول لعميل حقيقي — ساعتها إما Render Disk مدفوع، أو Postgres.
+
+### بديل: Cloudflare Workers + D1 (بنفس الكود)
 
 ```bash
 npx wrangler d1 create rental_ops          # مرة واحدة، بيرجّع database_id
@@ -72,6 +91,8 @@ npx wrangler d1 execute rental_ops --remote --file=./migrations/0001_init.sql
 npx wrangler d1 execute rental_ops --remote --file=./migrations/0002_seed.sql
 npm run deploy
 ```
+
+الـAPI نفسه هو هو؛ الفرق إن على Workers بياخد الـD1 binding، وعلى Node بياخد `scripts/local-db.mjs` اللي بيقدّم نفس الواجهة فوق `node:sqlite`. الملف اللي بيفرق هو `server.mjs` (نسخة Node) مقابل `wrangler.toml` (نسخة Workers).
 
 ## حسابات العرض (بيانات صناعية)
 
@@ -91,6 +112,8 @@ src/server/index.ts      كل الـroutes (~720 سطر): auth, dashboard, units
 src/server/db.ts         طبقة الداتا: هاندل مربوط بالـorg + guard + audit + واجهة D1
 src/server/auth.ts       PBKDF2, sessions, cookies
 src/client/              React: 10 شاشات RTL + design system صغير + api client
+server.mjs               نقطة تشغيل Node (Render): API + الملفات الستاتيك + SQLite file
+render.yaml              إعداد نشر Render جاهز
 migrations/              0001 schema (SQLite) · 0002 seed صناعي
 scripts/local-db.mjs     D1-compatible driver على node:sqlite (للتطوير والاختبارات)
 tests/api.test.mjs       10 اختبارات على الـAPI الحقيقي
@@ -100,7 +123,7 @@ docs/sql/postgres-rls-version.sql   نفس الـschema بنسخة Postgres + Ro
 
 ## حدود معروفة
 
+- الداتابيز ملف واحد على قرص مؤقت في الخطة المجانية لـRender (بترجع للبيانات التجريبية مع كل deploy).
 - جدول الدفعات بيتولّد في طلب واحد (batch). على خطة D1 المجانية الحد ٥٠ استعلام لكل طلب، فعقد طويل جدًا (أكتر من ~٤٥ دفعة) محتاج تقسيم على أكتر من طلب. العقد الشهري لسنتين = ٢٤ دفعة، أمان.
-- D1 المجاني: قاعدة ٥٠٠ ميجا و٥ جيجا تخزين للحساب — كافية لآلاف الوحدات.
 - مفيش رفع مرفقات (صور عقود) بعد؛ التصميم جاهز لإضافتها على R2.
 - التقارير بسيطة (٦ شهور + P&L لكل فرع)؛ مفيش مقارنة سنوية أو تصدير Excel بعد.

@@ -1,0 +1,14 @@
+# Render Blueprint — free plan, no secrets, no paid add-ons.
+services:
+  - type: web
+    name: rental-ops-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.5
+      - key: DB_FILE
+        value: ./data/rental-ops.db
