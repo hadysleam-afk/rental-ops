@@ -42,7 +42,7 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
           <div>
             <h2>تسجيل الدخول</h2>
             <p style={{ color: "#64748b", margin: "6px 0 0", fontSize: 13.5 }}>
-              استخدم حسابًا تجريبيًا من القائمة تحت.
+              ادخل ببيانات الحساب اللي اتبعتلك.
             </p>
           </div>
           <Alert message={error} />
