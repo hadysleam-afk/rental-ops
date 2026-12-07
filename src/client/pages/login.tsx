@@ -3,8 +3,8 @@ import { api, User } from "../api";
 import { Alert } from "../ui";
 
 export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
-  const [email, setEmail] = useState("owner@demo.local");
-  const [password, setPassword] = useState("Demo#2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -58,15 +58,7 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
             {busy ? "جارٍ الدخول…" : "دخول"}
           </button>
           <div className="hint-box">
-            حسابات تجريبية (كلمة المرور <b>Demo#2026</b>):
-            <br />
-            owner@demo.local — كل الصلاحيات
-            <br />
-            manager@demo.local — تشغيل
-            <br />
-            accountant@demo.local — تحصيل ومصروفات
-            <br />
-            viewer@demo.local — قراءة فقط
+            بيانات الدخول بتتشارك عند الطلب — الحساب المتاح للعرض للقراءة فقط.
           </div>
         </form>
       </div>
