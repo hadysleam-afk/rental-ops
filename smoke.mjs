@@ -1,6 +1,12 @@
 // End-to-end smoke test: real Hono app + real SQLite (in-memory) + seeded data.
 import { createLocalD1 } from "./scripts/local-db.mjs";
 
+const PASSWORD = process.env.DEMO_PASSWORD;
+if (!PASSWORD) {
+  console.error("DEMO_PASSWORD is required to run the smoke test (it is the password of the demo accounts).");
+  process.exit(1);
+}
+
 const env = { DB: createLocalD1({ apply: true }) };
 const { default: app } = await import("./.tmp/server.mjs");
 const call = (path, init) => app.request("https://x.test" + path, init, env);
@@ -12,7 +18,7 @@ console.log("no-auth", bad.status, bad.status === 401 ? "OK" : "FAIL");
 const wrong = await call("/api/auth/login", json({ email: "owner@demo.local", password: "nope" }));
 console.log("bad-password", wrong.status, wrong.status === 401 ? "OK" : "FAIL");
 
-const login = await call("/api/auth/login", json({ email: "owner@demo.local", password: "Demo#2026" }));
+const login = await call("/api/auth/login", json({ email: "owner@demo.local", password: PASSWORD }));
 const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
 console.log("login", login.status, cookie ? "cookie-ok" : "FAIL");
 
