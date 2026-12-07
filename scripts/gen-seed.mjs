@@ -3,6 +3,15 @@
 import { writeFileSync } from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD;
+if (!DEMO_PASSWORD) {
+  console.error(
+    "DEMO_PASSWORD is required to generate the seed (it is the password of the demo accounts).\n" +
+      "Set it for this command only, for example:  DEMO_PASSWORD='<password>' node scripts/gen-seed.mjs",
+  );
+  process.exit(1);
+}
+
 const ITERATIONS = 150_000;
 const enc = new TextEncoder();
 
@@ -35,6 +44,8 @@ const branches = [
   { id: "br-alex", name: "فرع سموحة", city: "الإسكندرية" },
 ];
 
+// Note: migrations/0002_seed.sql also carries a hand-added read-only viewer row
+// (usr-demo-viewer) that this generator does not produce. Re-add it after regenerating.
 const users = [
   { id: "usr-owner", name: "محمود عبد الرحمن", email: "owner@demo.local", role: "owner" },
   { id: "usr-manager", name: "سارة فتحي", email: "manager@demo.local", role: "manager" },
@@ -112,7 +123,7 @@ for (const b of branches) {
 }
 
 for (const [index, u] of users.entries()) {
-  const hash = await hashPassword("Demo#2026", `demo-salt-${index}`);
+  const hash = await hashPassword(DEMO_PASSWORD, `demo-salt-${index}`);
   lines.push(
     `INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES (${quote(u.id)}, ${quote(ORG)}, ${quote(u.name)}, ${quote(u.email)}, ${quote(hash)}, ${quote(u.role)});`,
   );
