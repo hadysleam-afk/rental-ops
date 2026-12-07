@@ -12,7 +12,11 @@ import { createLocalD1 } from "../scripts/local-db.mjs";
 const { default: app } = await import("../.tmp/server.mjs");
 const { guardTenantSql } = await import("../.tmp/db.mjs");
 
-const PASSWORD = "Demo#2026";
+const PASSWORD = process.env.DEMO_PASSWORD;
+if (!PASSWORD) {
+  console.error("DEMO_PASSWORD is required to run the tests (it is the password of the demo accounts).");
+  process.exit(1);
+}
 
 function boot() {
   const db = createLocalD1({ apply: true });
