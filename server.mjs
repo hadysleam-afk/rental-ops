@@ -9,13 +9,16 @@
  *   - the port from the environment.
  *
  * Data lives in a SQLite file (DB_FILE, default ./data/rental-ops.db) and is
- * seeded with synthetic demo data when it is empty, so a fresh deploy always
- * starts with something to look at.
+ * seeded with synthetic demo data on every boot, idempotently, so a fresh
+ * deploy starts with something to look at and a database that lost rows (the
+ * free plan sleeps, and its disk does not always come back whole) repairs
+ * itself instead of staying half-seeded.
  */
 import { serve } from "@hono/node-server";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize } from "node:path";
 import { createLocalD1 } from "./scripts/local-db.mjs";
+import { seedDemoData } from "./scripts/seed.mjs";
 
 const DB_FILE = process.env.DB_FILE ?? "./data/rental-ops.db";
 const PORT = Number(process.env.PORT ?? 8787);
@@ -31,11 +34,15 @@ if (!fresh) {
 }
 db.exec("PRAGMA journal_mode = WAL");
 
-const orgs = await db.prepare("SELECT COUNT(*) AS n FROM orgs").first();
-if (!orgs || orgs.n === 0) {
-  db.exec(readFileSync("./migrations/0002_seed.sql", "utf8"));
-  console.log("seeded synthetic demo data into", DB_FILE);
-}
+// Runs on every boot: existing rows are kept untouched, missing rows are
+// filled in (see scripts/seed.mjs). Logged either way so the deploy logs show
+// what the database actually holds.
+const seed = await seedDemoData(db, "./migrations/0002_seed.sql");
+console.log(
+  `demo data in ${DB_FILE}:`,
+  JSON.stringify(seed.counts),
+  seed.empty.length ? `(EMPTY: ${seed.empty.join(", ")})` : "(all core tables filled)",
+);
 
 /**
  * Optional presenter account.
