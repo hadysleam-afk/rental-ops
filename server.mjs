@@ -37,6 +37,42 @@ if (!orgs || orgs.n === 0) {
   console.log("seeded synthetic demo data into", DB_FILE);
 }
 
+/**
+ * Optional presenter account.
+ *
+ * The demo's own owner login is printed in the README, so it is public. When
+ * the host supplies PRESENTER_EMAIL and PRESENTER_PASSWORD_HASH (a PBKDF2
+ * string in the same format auth.ts writes), that account is created or
+ * refreshed as an owner on every boot — which also means it survives a restart
+ * on hosts with an ephemeral disk. Both values live only in the host's
+ * environment: the repository and its docs never carry a real credential.
+ */
+const PRESENTER_EMAIL = (process.env.PRESENTER_EMAIL ?? "").trim().toLowerCase();
+const PRESENTER_HASH = (process.env.PRESENTER_PASSWORD_HASH ?? "").trim();
+if (PRESENTER_EMAIL && PRESENTER_HASH) {
+  const org = await db.prepare("SELECT id FROM orgs ORDER BY created_at, id LIMIT 1").first();
+  if (!org) {
+    console.warn("presenter account skipped: no organisation to attach it to");
+  } else {
+    const existing = await db
+      .prepare("SELECT id FROM users WHERE email = ?")
+      .bind(PRESENTER_EMAIL)
+      .first();
+    if (existing) {
+      await db
+        .prepare("UPDATE users SET org_id = ?, password_hash = ?, role = 'owner', is_active = 1 WHERE email = ?")
+        .bind(org.id, PRESENTER_HASH, PRESENTER_EMAIL)
+        .run();
+    } else {
+      await db
+        .prepare("INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?, 'owner')")
+        .bind(crypto.randomUUID(), org.id, "Presenter", PRESENTER_EMAIL, PRESENTER_HASH)
+        .run();
+    }
+    console.log("presenter owner account ready:", PRESENTER_EMAIL);
+  }
+}
+
 const { default: app } = await import("./.tmp/server.mjs");
 const env = { DB: db };
 
@@ -58,6 +94,9 @@ const SECURITY_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
   "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
+  // HTTPS only for a year, subdomains included. Harmless on http: browsers
+  // ignore HSTS received over a plain connection.
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };

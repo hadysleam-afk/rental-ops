@@ -39,6 +39,19 @@ function isoDate(value: unknown): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
 }
 
+/**
+ * True when the request arrived over HTTPS.
+ *
+ * Behind a proxy that terminates TLS (Render, most PaaS) the request the app
+ * sees is plain http, so the URL alone would say "not secure" on a live HTTPS
+ * site. The proxy's x-forwarded-proto header is the part that knows better.
+ */
+function isSecure(c: any): boolean {
+  const forwarded = (c.req.header("x-forwarded-proto") ?? "").split(",")[0].trim().toLowerCase();
+  if (forwarded === "https") return true;
+  return new URL(c.req.url).protocol === "https:";
+}
+
 function paging(url: URL): { limit: number; offset: number; page: number } {
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
   const limit = Math.min(100, Math.max(5, Number(url.searchParams.get("limit") ?? 25) || 25));
@@ -67,6 +80,7 @@ app.use("*", async (c, next) => {
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
   c.header("X-Frame-Options", "DENY");
   c.header("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   c.header(
     "Content-Security-Policy",
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
@@ -147,7 +161,7 @@ app.post("/api/auth/login", async (c) => {
   await admin.exec(`DELETE FROM login_attempts WHERE email = ?`, [email]);
   const ip = c.req.header("cf-connecting-ip") ?? "";
   const { token, maxAge } = await createSession(admin, found.id, ip, c.req.header("user-agent") ?? "");
-  const secure = new URL(c.req.url).protocol === "https:";
+  const secure = isSecure(c);
   c.header("Set-Cookie", sessionCookie(token, maxAge, secure));
   await audit(
     admin,
@@ -161,7 +175,7 @@ app.post("/api/auth/login", async (c) => {
 });
 
 app.post("/api/auth/logout", async (c) => {
-  const secure = new URL(c.req.url).protocol === "https:";
+  const secure = isSecure(c);
   await destroySession(adminDb(c.env), readCookie(c.req.header("cookie") ?? null, "sid"));
   c.header("Set-Cookie", clearCookie(secure));
   return c.json({ ok: true });

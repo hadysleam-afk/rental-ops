@@ -234,3 +234,42 @@ test("a payment cannot be collected twice and amounts stay integer piastres", as
   assert.equal(paid.status, "مدفوع");
   assert.ok(Number.isInteger(paid.amount), "amount is an integer number of piastres");
 });
+
+test("the session cookie is Secure on HTTPS behind a proxy, and HSTS is sent", async () => {
+  const { call, post, env } = boot();
+  const loginBody = JSON.stringify({ email: "owner@demo.local", password: PASSWORD });
+  const loginInit = (extra = {}) => ({
+    method: "POST",
+    headers: { "content-type": "application/json", "x-requested-with": "fetch", ...extra },
+    body: loginBody,
+  });
+
+  // Render terminates TLS and forwards plain http: the header is what says https.
+  const proxied = await app.request("http://x.test/api/auth/login", loginInit({ "x-forwarded-proto": "https" }), env);
+  assert.equal(proxied.status, 200);
+  assert.match(proxied.headers.get("set-cookie") || "", /;\s*Secure/i, "proxied https login must set a Secure cookie");
+  assert.equal(proxied.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+
+  // A request that is already https (Cloudflare Workers, tests) is secure too.
+  const direct = await post("/api/auth/login", { email: "owner@demo.local", password: PASSWORD });
+  assert.match(direct.headers.get("set-cookie") || "", /;\s*Secure/i, "https login must set a Secure cookie");
+
+  // Plain http (local dev) must stay usable: a Secure cookie is never sent back over http.
+  const plain = await app.request("http://x.test/api/auth/login", loginInit(), env);
+  assert.equal(plain.status, 200);
+  assert.doesNotMatch(plain.headers.get("set-cookie") || "", /Secure/i, "http login must not set a Secure cookie");
+
+  // Logout clears the cookie with the same Secure flag it was set with.
+  const cookie = (proxied.headers.get("set-cookie") || "").split(";")[0];
+  const out = await app.request(
+    "http://x.test/api/auth/logout",
+    { method: "POST", headers: { cookie, "x-requested-with": "fetch", "x-forwarded-proto": "https" } },
+    env,
+  );
+  assert.equal(out.status, 200);
+  assert.match(out.headers.get("set-cookie") || "", /;\s*Secure/i, "clearing the cookie keeps the Secure flag");
+
+  // Every API response carries HSTS, not only the login.
+  const health = await call("/api/health");
+  assert.equal(health.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+});
