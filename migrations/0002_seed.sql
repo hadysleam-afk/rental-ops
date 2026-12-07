@@ -4,10 +4,10 @@ INSERT INTO orgs (id, name) VALUES ('org-nile-01', 'شركة النيل لإدا
 INSERT INTO branches (id, org_id, name, city) VALUES ('br-maadi', 'org-nile-01', 'فرع المعادي', 'القاهرة');
 INSERT INTO branches (id, org_id, name, city) VALUES ('br-nasr', 'org-nile-01', 'فرع مدينة نصر', 'القاهرة');
 INSERT INTO branches (id, org_id, name, city) VALUES ('br-alex', 'org-nile-01', 'فرع سموحة', 'الإسكندرية');
-INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-owner', 'org-nile-01', 'محمود عبد الرحمن', 'owner@demo.local', 'pbkdf2$150000$ZGVtby1zYWx0LTAwMDAwMA==$p5Sj3IZmYI8pRIV+io85VCSbxeVj9jNKh604aQgDbQY=', 'owner');
-INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-manager', 'org-nile-01', 'سارة فتحي', 'manager@demo.local', 'pbkdf2$150000$ZGVtby1zYWx0LTEwMDAwMA==$icl7XJEpbG1KUQYgEZgokvAhQQNVZC5Sn+0nLcQ4VU0=', 'manager');
-INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-accountant', 'org-nile-01', 'كريم الشاذلي', 'accountant@demo.local', 'pbkdf2$150000$ZGVtby1zYWx0LTIwMDAwMA==$GcD6JS0nmBPKTd1Cl2eRcd/CvtZHMv5Uk3XNthCXhtc=', 'accountant');
-INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-viewer', 'org-nile-01', 'نور حسن', 'viewer@demo.local', 'pbkdf2$150000$ZGVtby1zYWx0LTMwMDAwMA==$8XtZWCH0QpcHS5TzE+4eDvA2QsD0nbG3Uzl/vK+g6Gg=', 'viewer');
+INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-owner', 'org-nile-01', 'محمود عبد الرحمن', 'owner@demo.local', 'pbkdf2$150000$SkAdyXIluH/VTw9AnHHLdA==$l1OETFTFmBLUNQQjB5nFZndUEpdRJES9hTJFjZbMNq8=', 'owner');
+INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-manager', 'org-nile-01', 'سارة فتحي', 'manager@demo.local', 'pbkdf2$150000$IJKwfNhiJKbN6Jdeo6Zaww==$gNoiZOzISUB/7xxgHX4WbXBs2Ud05H5SOXWiU2ag6rE=', 'manager');
+INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-accountant', 'org-nile-01', 'كريم الشاذلي', 'accountant@demo.local', 'pbkdf2$150000$r+C6hhmDU24H4RC41Tdxcw==$0vR+WARyzaKWLni/sKMeyQLmfc89lN5HjhLHzbroErs=', 'accountant');
+INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-viewer', 'org-nile-01', 'نور حسن', 'viewer@demo.local', 'pbkdf2$150000$0s2aw3NsV8bL8vq+tFgEwg==$uAT52+ksdtBEwbGOplsx4B1fodemIxg4PXPqSA1UeO8=', 'viewer');
 INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('usr-demo-viewer', 'org-nile-01', 'عرض للقراءة فقط', 'demo-viewer@demo.local', 'pbkdf2$150000$f1SdnobDQBf83BpcXADY/Q==$XWCQMshlC/tyH5VcsMRJE2dkWQ/Opwdvta0RrUFwShc=', 'viewer');
 INSERT INTO units (id, org_id, branch_id, code, name, kind, area_m2, rent_amount, status) VALUES ('unit-a101', 'org-nile-01', 'br-maadi', 'A-101', 'شقة ١٠١ — الدور الأول', 'سكني', 110, 850000, 'مؤجرة');
 INSERT INTO units (id, org_id, branch_id, code, name, kind, area_m2, rent_amount, status) VALUES ('unit-a102', 'org-nile-01', 'br-maadi', 'A-102', 'شقة ١٠٢ — الدور الأول', 'سكني', 95, 720000, 'مؤجرة');
