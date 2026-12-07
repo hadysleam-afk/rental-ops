@@ -46,6 +46,9 @@ const branches = [
 
 // Note: migrations/0002_seed.sql also carries a hand-added read-only viewer row
 // (usr-demo-viewer) that this generator does not produce. Re-add it after regenerating.
+// Note: the committed seed gives each demo account its own random password (kept in the
+// vault), not one shared DEMO_PASSWORD. Regenerating this file would set them all to
+// DEMO_PASSWORD again, so rewrite those hashes afterwards if you regenerate.
 const users = [
   { id: "usr-owner", name: "محمود عبد الرحمن", email: "owner@demo.local", role: "owner" },
   { id: "usr-manager", name: "سارة فتحي", email: "manager@demo.local", role: "manager" },
