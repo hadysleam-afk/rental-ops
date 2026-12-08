@@ -43,11 +43,16 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_agent TEXT NOT NULL DEFAULT ''
 );
 
+-- Login throttle: one row per (email, caller address). Keyed by address as well
+-- as email so a visitor cannot lock an account for everybody (the demo's email
+-- addresses are public). See migrations/0003 for databases created before this.
 CREATE TABLE IF NOT EXISTS login_attempts (
-  email        TEXT PRIMARY KEY,
+  email        TEXT NOT NULL,
+  ip           TEXT NOT NULL DEFAULT '',
   count        INTEGER NOT NULL DEFAULT 0,
   first_at     INTEGER NOT NULL,
-  locked_until INTEGER NOT NULL DEFAULT 0
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (email, ip)
 );
 
 CREATE TABLE IF NOT EXISTS units (

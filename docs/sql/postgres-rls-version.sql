@@ -39,10 +39,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 CREATE TABLE IF NOT EXISTS login_attempts (
-  email        text PRIMARY KEY,
+  email        text NOT NULL,
+  ip           text NOT NULL DEFAULT '',
   count        integer NOT NULL DEFAULT 0,
   first_at     bigint NOT NULL,
-  locked_until bigint NOT NULL DEFAULT 0
+  locked_until bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY (email, ip)
 );
 
 CREATE TABLE IF NOT EXISTS units (

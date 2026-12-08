@@ -20,6 +20,17 @@ const LOGIN_WINDOW_SECONDS = 600;
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCK_SECONDS = 900;
 
+/**
+ * Hash of a password nobody knows, used when the email is not in the database.
+ *
+ * Without it an unknown email answers in microseconds and a real one in ~150 ms
+ * of PBKDF2, so the login form would answer "does this account exist?". The
+ * value is a normal PBKDF2 string (150k iterations, 16 byte salt) that matches
+ * no password: it only exists so both branches do the same work.
+ */
+const DUMMY_PASSWORD_HASH =
+  "pbkdf2$150000$lMnxVqnpDGGSiRUBolnbKw==$PsG9Mbbv017xm3s9rQhUvpzncb/ewfajk6dKTyZmlXg=";
+
 /* ------------------------------------------------------------------ helpers */
 
 const today = (): string => new Date().toISOString().slice(0, 10);
@@ -50,6 +61,21 @@ function isSecure(c: any): boolean {
   const forwarded = (c.req.header("x-forwarded-proto") ?? "").split(",")[0].trim().toLowerCase();
   if (forwarded === "https") return true;
   return new URL(c.req.url).protocol === "https:";
+}
+
+/**
+ * The address the login throttle counts against.
+ *
+ * The lockout is per (email, address), never per email alone: the demo's
+ * accounts are public, so an email-wide lockout let any visitor keep the owner
+ * account shut by sending five wrong passwords every quarter of an hour. Keyed
+ * by the caller's address, a failed guess only slows down whoever made it.
+ */
+function clientIp(c: any): string {
+  const direct = (c.req.header("cf-connecting-ip") ?? "").trim();
+  if (direct) return direct.slice(0, 60);
+  const forwarded = (c.req.header("x-forwarded-for") ?? "").split(",")[0].trim();
+  return forwarded.slice(0, 60);
 }
 
 function paging(url: URL): { limit: number; offset: number; page: number } {
@@ -129,43 +155,47 @@ app.post("/api/auth/login", async (c) => {
 
   const admin = adminDb(c.env);
   const now = Math.floor(Date.now() / 1000);
+  const ip = clientIp(c);
   const attempt = await admin.first<{ count: number; first_at: number; locked_until: number }>(
-    `SELECT count, first_at, locked_until FROM login_attempts WHERE email = ?`,
-    [email],
+    `SELECT count, first_at, locked_until FROM login_attempts WHERE email = ? AND ip = ?`,
+    [email, ip],
   );
   if (attempt && Number(attempt.locked_until) > now) {
     const minutes = Math.ceil((Number(attempt.locked_until) - now) / 60);
     return c.json({ error: `تم إيقاف المحاولات مؤقتًا. جرّب بعد ${minutes} دقيقة` }, 429);
   }
 
-  const found = await admin.first<{ id: string; org_id: string; password_hash: string; is_active: boolean }>(
+  const found = await admin.first<{ id: string; org_id: string; password_hash: string; is_active: number }>(
     `SELECT id, org_id, password_hash, is_active FROM users WHERE email = ?`,
     [email],
   );
-  const valid = found && found.is_active ? await verifyPassword(password, found.password_hash) : false;
+  // One PBKDF2 run either way (see DUMMY_PASSWORD_HASH): the time to answer
+  // must not depend on whether the account exists.
+  const matches = await verifyPassword(password, found?.password_hash ?? DUMMY_PASSWORD_HASH);
+  const valid = Boolean(found && Number(found.is_active) === 1 && matches);
 
   if (!valid) {
     const fresh = !attempt || now - Number(attempt.first_at) > LOGIN_WINDOW_SECONDS;
     const count = fresh ? 1 : Number(attempt.count) + 1;
     const locked = count >= LOGIN_MAX_ATTEMPTS ? now + LOGIN_LOCK_SECONDS : 0;
     await admin.exec(
-      `INSERT INTO login_attempts (email, count, first_at, locked_until) VALUES (?, ?, ?, ?)
-       ON CONFLICT(email) DO UPDATE SET count = excluded.count,
+      `INSERT INTO login_attempts (email, ip, count, first_at, locked_until) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(email, ip) DO UPDATE SET count = excluded.count,
          first_at = CASE WHEN excluded.count = 1 THEN excluded.first_at ELSE login_attempts.first_at END,
          locked_until = excluded.locked_until`,
-      [email, count, fresh ? now : Number(attempt.first_at), locked],
+      [email, ip, count, fresh ? now : Number(attempt.first_at), locked],
     );
     return c.json({ error: "البريد أو كلمة المرور غير صحيحة" }, 401);
   }
 
-  await admin.exec(`DELETE FROM login_attempts WHERE email = ?`, [email]);
-  const ip = c.req.header("cf-connecting-ip") ?? "";
-  const { token, maxAge } = await createSession(admin, found.id, ip, c.req.header("user-agent") ?? "");
+  const user = found as { id: string; org_id: string; password_hash: string; is_active: number };
+  await admin.exec(`DELETE FROM login_attempts WHERE email = ? AND ip = ?`, [email, ip]);
+  const { token, maxAge } = await createSession(admin, user.id, ip, c.req.header("user-agent") ?? "");
   const secure = isSecure(c);
   c.header("Set-Cookie", sessionCookie(token, maxAge, secure));
   await audit(
     admin,
-    { id: found.id, orgId: found.org_id, name: "", email, role: "viewer" },
+    { id: user.id, orgId: user.org_id, name: "", email, role: "viewer" },
     "login",
     "session",
     "",

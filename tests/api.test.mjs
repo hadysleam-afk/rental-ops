@@ -277,3 +277,37 @@ test("the session cookie is Secure on HTTPS behind a proxy, and HSTS is sent", a
   const health = await call("/api/health");
   assert.equal(health.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
 });
+
+test("a failed guess from one address cannot lock the account for everybody", async () => {
+  const { env } = boot();
+  const attempt = (ip, password) =>
+    app.request(
+      "https://x.test/api/auth/login",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-requested-with": "fetch", "x-forwarded-for": ip },
+        body: JSON.stringify({ email: "owner@demo.local", password }),
+      },
+      env,
+    );
+
+  // The demo emails are public, so anyone can guess at the owner account.
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await attempt("203.0.113.9", "wrong-password")).status, 401);
+  }
+  assert.equal((await attempt("203.0.113.9", PASSWORD)).status, 429, "the address that guessed wrong is throttled");
+
+  // ...and that must not shut the owner out from anywhere else.
+  const elsewhere = await attempt("198.51.100.7", PASSWORD);
+  assert.equal(elsewhere.status, 200, "another visitor can still sign in as the owner");
+  assert.match(elsewhere.headers.get("set-cookie") || "", /HttpOnly/);
+});
+
+test("an unknown email fails like a wrong password and creates no session", async () => {
+  const { db, post } = boot();
+  const res = await post("/api/auth/login", { email: "nobody@demo.local", password: "whatever" });
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.get("set-cookie"), null);
+  const sessions = await db.prepare("SELECT COUNT(*) AS n FROM sessions").first();
+  assert.equal(sessions.n, 0);
+});

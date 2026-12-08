@@ -6,6 +6,8 @@
  * have given it there:
  *   - a D1-compatible database (scripts/local-db.mjs over node:sqlite),
  *   - the built SPA served from dist/client with an index.html fallback,
+ *   - POST /api/demo/reset, which restores the synthetic demo data in place
+ *     (see scripts/demo-reset.mjs),
  *   - the port from the environment.
  *
  * Data lives in a SQLite file (DB_FILE, default ./data/rental-ops.db) and is
@@ -17,21 +19,30 @@
 import { serve } from "@hono/node-server";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize } from "node:path";
+import { verifyPassword } from "./.tmp/auth.mjs";
 import { createLocalD1 } from "./scripts/local-db.mjs";
+import { resetDemoData } from "./scripts/demo-reset.mjs";
 import { seedDemoData } from "./scripts/seed.mjs";
 
 const DB_FILE = process.env.DB_FILE ?? "./data/rental-ops.db";
 const PORT = Number(process.env.PORT ?? 8787);
 const CLIENT_DIR = "./dist/client";
 
+/**
+ * Schema migrations, applied on every boot.
+ *
+ * Every file here is idempotent (CREATE TABLE IF NOT EXISTS, DROP ... IF EXISTS),
+ * so an existing database picks up the current shape and a fresh one is built
+ * from scratch. The seed file is not idempotent and is applied through
+ * scripts/seed.mjs below instead.
+ */
+const SCHEMA_FILES = ["./migrations/0001_init.sql", "./migrations/0003_login_attempts_per_ip.sql"];
+
 mkdirSync(dirname(DB_FILE), { recursive: true });
 
 const fresh = !existsSync(DB_FILE);
 const db = createLocalD1({ file: DB_FILE, apply: fresh });
-if (!fresh) {
-  // Schema is idempotent (CREATE TABLE IF NOT EXISTS); seed data is not.
-  db.exec(readFileSync("./migrations/0001_init.sql", "utf8"));
-}
+for (const path of SCHEMA_FILES) db.exec(readFileSync(path, "utf8"));
 db.exec("PRAGMA journal_mode = WAL");
 
 // Runs on every boot: existing rows are kept untouched, missing rows are
@@ -121,10 +132,84 @@ function sendFile(path, status = 200) {
   });
 }
 
+/* --------------------------------------------------------------- demo reset */
+
+const RESET_PATH = "/api/demo/reset";
+const RESET_MAX_ATTEMPTS = 5;
+const RESET_WINDOW_MS = 10 * 60 * 1000;
+const resetAttempts = new Map();
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...SECURITY_HEADERS,
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+/** In-memory throttle: the reset needs a real password; this only slows guessing. */
+function resetThrottled(ip) {
+  const now = Date.now();
+  const entry = resetAttempts.get(ip);
+  if (!entry || now - entry.firstAt > RESET_WINDOW_MS) {
+    resetAttempts.set(ip, { count: 1, firstAt: now });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RESET_MAX_ATTEMPTS;
+}
+
+/**
+ * POST /api/demo/reset  { "email": "...", "password": "..." }
+ *
+ * Puts the synthetic demo data back without a redeploy. The login form is
+ * unchanged and no new secret is introduced: it takes the password of an active
+ * owner account, so the read-only viewer login that visitors get cannot reset
+ * anything. Sessions are cleared with the data, so the caller signs in again
+ * afterwards.
+ */
+async function handleDemoReset(request) {
+  const ip = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "")
+    .split(",")[0]
+    .trim();
+  if (resetThrottled(ip)) return json({ error: "محاولات كتير. جرّب تاني بعد شوية" }, 429);
+
+  const body = await request.json().catch(() => null);
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  if (!email || !password) return json({ error: "البريد وكلمة المرور مطلوبان" }, 400);
+
+  const user = await db
+    .prepare("SELECT id, org_id, password_hash, role, is_active FROM users WHERE email = ?")
+    .bind(email)
+    .first();
+  const matches = user ? await verifyPassword(password, user.password_hash) : false;
+  if (!user || !matches || user.role !== "owner" || !Number(user.is_active)) {
+    return json({ error: "البريد أو كلمة المرور غير صحيحة" }, 401);
+  }
+
+  const result = await resetDemoData(db, { schemaPaths: SCHEMA_FILES });
+  await db
+    .prepare(
+      "INSERT INTO audit_log (id, org_id, user_id, action, entity, entity_id, details) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(crypto.randomUUID(), user.org_id, user.id, "reset", "demo", "", `demo data restored by ${email}`)
+    .run();
+  console.log(`demo reset by ${email}:`, JSON.stringify(result.counts));
+  return json({ ok: true, counts: result.counts, restored: result.restored });
+}
+
 serve({
   port: PORT,
   fetch: async (request) => {
     const url = new URL(request.url);
+    if (url.pathname === RESET_PATH) {
+      if (request.method !== "POST") return json({ error: "غير موجود" }, 405);
+      return handleDemoReset(request);
+    }
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       return app.fetch(request, env);
     }

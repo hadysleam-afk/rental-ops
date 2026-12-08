@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build && npm run build:server",
-    "build:server": "esbuild src/server/index.ts --bundle --format=esm --platform=node --outfile=.tmp/server.mjs && esbuild src/server/db.ts --bundle --format=esm --platform=node --outfile=.tmp/db.mjs",
+    "build:server": "esbuild src/server/index.ts --bundle --format=esm --platform=node --outfile=.tmp/server.mjs && esbuild src/server/db.ts --bundle --format=esm --platform=node --outfile=.tmp/db.mjs && esbuild src/server/auth.ts --bundle --format=esm --platform=node --outfile=.tmp/auth.mjs",
     "dev": "npm run build && node server.mjs",
     "test": "npm run build:server && node --test tests/*.test.mjs",
     "smoke": "npm run build:server && node smoke.mjs",
