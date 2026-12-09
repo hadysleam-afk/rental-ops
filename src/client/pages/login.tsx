@@ -61,6 +61,9 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
             بيانات الدخول بتتشارك عند الطلب — الحساب المتاح للعرض للقراءة فقط.
           </div>
         </form>
+        <div style={{ fontSize: 12.5, color: "#94a3b8", textAlign: "center", marginTop: 8 }}>
+          تصميم وتطوير: هادي سليم
+        </div>
       </div>
     </div>
   );
