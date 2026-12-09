@@ -107,6 +107,9 @@ export default function App() {
             {user.role === "owner" && <Route path="/users" element={<Users user={user} />} />}
           </Routes>
         </main>
+        <footer style={{ padding: "10px 28px 22px", fontSize: 12.5, color: "#94a3b8", textAlign: "center" }}>
+          تصميم وتطوير: هادي سليم
+        </footer>
       </div>
     </div>
   );
